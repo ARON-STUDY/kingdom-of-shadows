@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مملكة الظلال</title>
+<meta name="claude:search" content="Kingdom of Shadows, a 3D third-person adventure in the browser. Explore a jungle ruin, climb vines, fight guardians with a sword, read three relics and open a temple gate. Arabic and English.">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#06140f;--stone:#e6dcc3;--amber:#f0a93b;--jade:#1d5c46}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--stone);font-family:"Reem Kufi",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0}
+.h{position:fixed;text-shadow:0 1px 4px #000}
+#top{flex-wrap:wrap;top:calc(10px + env(safe-area-inset-top,0px));inset-inline:14px;display:flex;justify-content:space-between;gap:10px}
+#bar{width:140px;height:6px;background:#0008;margin-top:6px}#bar i{display:block;height:100%;background:var(--amber)}
+button{font:inherit;color:var(--stone);background:#06140fb0;border:1px solid var(--amber);border-radius:8px;padding:8px 12px}
+#bar2{width:140px;height:8px;background:#0008;margin-top:5px}#bar2 i{display:block;height:100%;background:#d8503f}
+#panel{position:fixed;inset:0;z-index:4;background:#06140ff2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+#msg{bottom:calc(250px + env(safe-area-inset-bottom,0px));inset-inline:16px;text-align:center}
+#stick{left:20px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:110px;height:110px;border-radius:50%;border:2px solid #e6dcc366}
+#nub{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#e6dcc399}
+#acts{right:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,1fr);gap:6px;direction:rtl}
+#acts button{width:64px;height:52px;padding:0}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#06140fe6;text-align:center;padding:24px;z-index:2}
+#start h1{font-size:clamp(2.4rem,11vw,5rem);margin:0;color:var(--amber)}
+#start p{max-width:34em;margin:0;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="h" id="top"><div><div id="goal"></div><div id="bar"><i id="sta"></i></div><div id="bar2"><i id="hp"></i></div></div><div style="display:flex;gap:6px;align-items:start"><button id="bag"></button><button id="mapb"></button><button id="lang">English</button></div></div>
+<div id="panel"></div>
+<div class="h" id="msg" aria-live="polite"></div>
+<div class="h" id="stick"><div id="nub"></div></div>
+<div class="h" id="acts"><button data-k="KeyE"></button><button data-k="Space"></button><button data-k="ShiftLeft"></button><button data-k="KeyQ"></button><button data-k="KeyC"></button><button data-k="KeyF"></button><button data-k="KeyR"></button><button data-k="KeyB"></button><button data-k="KeyG"></button><button data-k="KeyT"></button></div>
+<div id="start"><h1></h1><p id="story"></p><p id="help"></p><button id="go"></button><button id="cont"></button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T={ar:{title:"مملكة الظلال",story:"خريطة قديمة قادت آدم إلى غابة تخفي أطلال أوراثيا. اقرأ الآثار الثلاثة لتفتح بوابة المعبد.",help:"الحاسوب: WASD للحركة، السحب للكاميرا، Shift للعدو، مسافة للقفز، Q للمراوغة، C للانحناء، E للتفاعل، F هجوم خفيف، R هجوم قوي، B صد. تسلّق الجدار الأخضر بالمشي نحوه. الحارس الحجري يقاوم الضربات الخفيفة. الهاتف: العصا والأزرار.",go:"ابدأ الرحلة",goal:n=>`الآثار المكتشفة ${n} من 3`,open:"انفتحت البوابة. ادخل إلى قلب المعبد.",end:"وجدت شظية قلب الظلال. انتهت المرحلة الثالثة.",near:"اضغط «تفاعل» لقراءة الأثر",b:["تفاعل","قفز","عدو","مراوغة","انحناء","ضربة","ضربة قوية","صد"],dead:"سقط آدم. عدت إلى بداية الطريق.",l:["نقش: «من أيقظ القلب أضاع المملكة».","لوح محطم: «ثلاثة شهود يحرسون الباب».","دفتر دانيال: «آدم، لا تثق بكراون»."],other:"English"},
+en:{title:"Kingdom of Shadows",story:"An old map led Adam to a jungle that hides the ruins of Orathia. Read the three relics to open the temple gate.",help:"Desktop: WASD to move, drag for camera, Shift sprint, Space jump, Q dodge, C crouch, E interact, F light attack, R heavy attack, B block. Walk into the green wall to climb. The stone guardian resists light hits. Phone: stick and buttons.",go:"Begin the journey",goal:n=>`Relics found ${n} of 3`,open:"The gate is open. Enter the heart of the temple.",end:"You found a shard of the Heart of Shadows. Phase 3 complete.",near:"Press Interact to read the relic",b:["Interact","Jump","Sprint","Dodge","Crouch","Strike","Heavy","Block"],dead:"Adam fell. You are back at the start.",l:["Inscription: “Who woke the Heart lost the kingdom.”","Broken tablet: “Three witnesses guard the door.”","Daniel’s journal: “Adam, do not trust Crown.”"],other:"العربية"}};
+let L="ar",found=0,note="",noteT=0,playing=false,done=false;
+const $=s=>document.querySelector(s);
+function text(){const t=T[L];document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("h1").textContent=t.title;for(const k of["story","help","go"])$("#"+k).textContent=t[k];$("#goal").textContent=t.goal(found);$("#lang").textContent=t.other;document.querySelectorAll("#acts button").forEach((b,i)=>b.textContent=t.b[i])}
+$("#lang").onclick=()=>{L=L=="ar"?"en":"ar";note="";text()};
+$("#go").onclick=()=>{$("#start").style.display="none";playing=true};
+$("#lang").style.cssText="position:relative;z-index:3";$("#top").style.zIndex=3;
+text();
+
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x24473b);S.fog=new THREE.Fog(0x24473b,18,75);
+const C=new THREE.PerspectiveCamera(60,1,.1,200);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener("resize",size);size();
+S.add(new THREE.HemisphereLight(0xbfe8d0,0x1a2a18,.75));
+const sun=new THREE.DirectionalLight(0xffd59a,.9);sun.position.set(20,35,10);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50});sun.shadow.mapSize.set(1024,1024);S.add(sun);
+const mat=(c,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:.9,emissive:c,emissiveIntensity:e,flatShading:true});
+function mesh(g,m,x,y,z,p=S){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const solids=[];
+function block(x,z,w,h,d,c=0x8a8672){const o=mesh(new THREE.BoxGeometry(w,h,d),mat(c),x,h/2,z);const s={x,z,w,d,h,o};solids.push(s);return s}
+mesh(new THREE.BoxGeometry(84,1,110),mat(0x2f5233),0,-.5,-12);
+for(let z=20;z>-44;z-=3)mesh(new THREE.BoxGeometry(3.6,.1,2.5),mat(0x77735f),Math.sin(z)*.4,0,z);
+const trunk=new THREE.CylinderGeometry(.3,.5,5,6),leaf=new THREE.IcosahedronGeometry(2.2,0),tm=mat(0x4a3524),lm=[mat(0x1d5c46),mat(0x387a3d)];
+for(let i=0;i<130;i++){const x=(Math.random()-.5)*78,z=Math.random()*65-27;if(Math.abs(x)<7||Math.hypot(x+31,z-24)<11||x>8&&x<20&&z<-18||Math.hypot(x+25,z+20)<4||Math.abs(x+17)<6&&Math.abs(z)<8||Math.abs(x-17)<6&&Math.abs(z+10)<8||Math.abs(x)<22&&Math.abs(z-12)<5)continue;mesh(trunk,tm,x,2.5,z);mesh(leaf,lm[i%2],x,5.6,z);solids.push({x,z,w:.8,d:.8,h:9})}
+[-6,6].forEach(x=>[10,0,-10,-20].forEach((z,i)=>block(x,z,1.2,i%2?2.4:5,1.2)));
+block(-21,0,3,1.2,3);block(-17.5,0,3,2.4,3);block(17,-10,7,1,7);
+block(-21.5,-30,37,8,2,0x6f6c5c);block(21.5,-30,37,8,2,0x6f6c5c);
+const gate=block(0,-30,6,7,1,0x5a4a32);
+block(-7,-42,1,7,22,0x6f6c5c);block(7,-42,1,7,22,0x6f6c5c);block(0,-53,15,7,1,0x6f6c5c);
+const tower=block(-18,12,4,5,4,0x56654a);tower.climb=true;
+for(let k=-1.5;k<2;k+=1){mesh(new THREE.BoxGeometry(.2,5,4.1),mat(0x4f9a4a),-18+k*.0+ (k<0?-2:2),2.5,12+k);mesh(new THREE.BoxGeometry(.2,5,.1),mat(0x4f9a4a),-18+k,2.5,14.05);mesh(new THREE.BoxGeometry(.2,5,.1),mat(0x4f9a4a),-18+k,2.5,9.95)}
+const relics=[[-17.5,2.4,0],[17,1,-10],[-18,5,12]].map(([x,y,z],i)=>{const o=mesh(new THREE.OctahedronGeometry(.55),mat(0xf0a93b,.7),x,y+1,z);const l=new THREE.PointLight(0xf0a93b,1,8);l.position.set(x,y+2,z);S.add(l);return{o,l,i,got:false}});
+const heart=mesh(new THREE.IcosahedronGeometry(1,0),mat(0x8b4dff,.8),0,2,-48);
+const hl=new THREE.PointLight(0x8b4dff,2,18);hl.position.set(0,4,-47);S.add(hl);
+
+const P=new THREE.Group(),body=new THREE.Group();P.add(body);S.add(P);
+const skin=mat(0xc68e66),shirt=mat(0xa9854f),pant=mat(0x3b3a2c),hat=mat(0x5b3b20);
+mesh(new THREE.BoxGeometry(.62,.7,.34),shirt,0,1.2,0,body);mesh(new THREE.SphereGeometry(.23,10,8),skin,0,1.78,0,body);
+mesh(new THREE.CylinderGeometry(.22,.25,.18,10),hat,0,1.98,0,body);mesh(new THREE.CylinderGeometry(.4,.4,.04,12),hat,0,1.9,0,body);
+mesh(new THREE.BoxGeometry(.45,.5,.22),hat,0,1.22,-.28,body);
+function limb(x,y,len,m){const g=new THREE.Group();g.position.set(x,y,0);body.add(g);mesh(new THREE.BoxGeometry(.2,len,.22),m,0,-len/2,0,g);return g}
+const legs=[limb(-.17,.86,.86,pant),limb(.17,.86,.86,pant)],arms=[limb(-.43,1.5,.7,shirt),limb(.43,1.5,.7,shirt)];
+P.position.set(0,0,18);
+mesh(new THREE.BoxGeometry(.08,.08,1),mat(0xdfe6ea,.25),0,-.68,.45,arms[1]);
+let hp=100,atk=0,atkMax=.3;
+const foes=[[0,2,0],[-10,-15,0],[10,-18,0],[0,-25,1]].map(([x,z,big])=>{const g=new THREE.Group(),m=mat(big?0x6d6f7a:0x8c3b2e);mesh(new THREE.BoxGeometry(.8,1.1,.5),m,0,1,0,g);mesh(new THREE.BoxGeometry(.45,.45,.45),m,0,1.8,0,g);mesh(new THREE.BoxGeometry(.5,.5,.3),m,0,.25,0,g);const arm=new THREE.Group();arm.position.set(.55,1.4,0);g.add(arm);mesh(new THREE.BoxGeometry(.14,.14,1.2),mat(0x999999),0,-.2,.6,arm);g.position.set(x,0,z);g.scale.setScalar(big?1.5:1);S.add(g);return{g,m,arm,x,z,big,max:big?160:60,hp:big?160:60,wind:0,cd:0}});
+
+const keys={},press={};
+addEventListener("keydown",e=>{if(!e.repeat)press[e.code]=true;keys[e.code]=true;if(e.code=="Space")e.preventDefault()});
+addEventListener("keyup",e=>keys[e.code]=false);addEventListener("blur",()=>{for(const k in keys)keys[k]=false});
+document.querySelectorAll("#acts button").forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>{keys[k]=press[k]=true};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=false});
+let yaw=0,pitch=.3,dist=6,drag=null,sid=null,jx=0,jy=0;
+const cv=R.domElement,st=$("#stick"),nub=$("#nub");
+cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag||e.pointerId!=drag.id)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(-.1,Math.min(1.2,pitch+(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+cv.onwheel=e=>dist=Math.max(3,Math.min(11,dist+e.deltaY*.01));
+function joy(e){const r=st.getBoundingClientRect();let x=(e.clientX-r.left-55)/45,y=(e.clientY-r.top-55)/45,m=Math.hypot(x,y);if(m>1){x/=m;y/=m}jx=x;jy=y;nub.style.transform=`translate(${x*35}px,${y*35}px)`}
+st.onpointerdown=e=>{sid=e.pointerId;st.setPointerCapture(sid);joy(e)};st.onpointermove=e=>{if(e.pointerId==sid)joy(e)};
+st.onpointerup=st.onpointercancel=()=>{sid=null;jx=jy=0;nub.style.transform=""};
+
+let vy=0,ground=true,stam=100,dodge=0,phase=0,face=Math.PI,last=performance.now();
+const hits=(s,x,z)=>Math.abs(x-s.x)<s.w/2+.35&&Math.abs(z-s.z)<s.d/2+.35;
+const free=(x,z)=>Math.abs(x)<40&&z<41&&!solids.some(s=>hits(s,x,z)&&P.position.y<s.h-.35);
+const say=(s,t=5)=>{note=s;noteT=t};
+function update(dt,now){
+ const t=T[L],p=P.position;
+ let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jy,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx;
+ let mx=-Math.sin(yaw)*f+Math.cos(yaw)*r,mz=-Math.cos(yaw)*f-Math.sin(yaw)*r;const m=Math.hypot(mx,mz);if(m>1){mx/=m;mz/=m}
+ const moving=m>.1,crouch=keys.KeyC,run=keys.ShiftLeft&&moving&&!crouch&&stam>1;
+ stam=Math.max(0,Math.min(100,stam+(run?-22:14)*dt));
+ if(press.KeyQ&&stam>=25&&dodge<=0){dodge=.25;stam-=25}
+ const block_=keys.KeyB&&ground;let sp=crouch||block_?2.2:run?8.5:4.8;
+ atk-=dt;const heavy=press.KeyR&&stam>=20;
+ if((press.KeyF||heavy)&&atk<=0){atk=atkMax=heavy?.7:.32;if(heavy)stam-=20;
+  const q=foes.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(p)-b.g.position.distanceTo(p))[0];
+  if(q&&q.g.position.distanceTo(p)<3.2){const e=q.g.position;face=P.rotation.y=Math.atan2(e.x-p.x,e.z-p.z);q.hp-=heavy?45:q.big?8:20;if(!q.big||heavy){q.wind=0;q.cd=.5}e.x+=Math.sin(face)*.4*(q.big?0:1);e.z+=Math.cos(face)*.4*(q.big?0:1);if(q.hp<=0){q.g.visible=false;hp=Math.min(100,hp+25)}}}
+ if(dodge>0){dodge-=dt;sp=14;if(!moving){mx=Math.sin(face);mz=Math.cos(face)}}
+ const nx=p.x+mx*sp*dt,nz=p.z+mz*sp*dt;
+ const climbing=moving&&stam>1&&solids.some(s=>s.climb&&hits(s,nx,nz)&&p.y<s.h-.35);
+ if(climbing){p.y+=3*dt;stam=Math.max(0,stam-32*dt)}if(free(nx,p.z))p.x=nx;if(free(p.x,nz))p.z=nz;
+ if(moving)face=Math.atan2(mx,mz);
+ P.rotation.y+=Math.atan2(Math.sin(face-P.rotation.y),Math.cos(face-P.rotation.y))*Math.min(1,dt*14);
+ if(press.Space&&ground){vy=8;ground=false}
+ if(climbing)vy=0;else{vy-=20*dt;p.y+=vy*dt}
+ let floor=0;for(const s of solids)if(hits(s,p.x,p.z)&&s.h<=p.y+.4)floor=Math.max(floor,s.h);
+ ground=p.y<=floor;if(ground){p.y=floor;vy=0}
+ phase+=moving?dt*sp*1.8:0;const sw=moving?Math.sin(phase)*(run?.9:.55):0;
+ legs[0].rotation.x=ground?sw:.7;legs[1].rotation.x=ground?-sw:-.3;arms[0].rotation.x=ground?-sw:-2.4;arms[1].rotation.x=ground?sw:-2.4;
+ body.scale.y+=((crouch?.68:1)-body.scale.y)*.2;body.rotation.x=dodge>0?.6:run?.2:0;
+ if(climbing){arms[0].rotation.x=-2.6+Math.sin(now*.012)*.4;arms[1].rotation.x=-2.6-Math.sin(now*.012)*.4}
+ if(block_)arms[0].rotation.x=arms[1].rotation.x=-1.6;
+ if(atk>0)arms[1].rotation.x=-2.6*(atk/atkMax);
+ for(const e of foes){if(e.hp<=0)continue;const q=e.g.position,dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)||1;e.cd-=dt;e.m.emissiveIntensity=e.wind>0?.8:0;e.arm.rotation.x=e.wind>0?-1.8:0;
+  if(d>13||p.y>2)continue;e.g.rotation.y=Math.atan2(dx,dz);const reach=e.big?2.8:2;
+  if(e.wind>0){e.wind-=dt;if(e.wind<=0){e.cd=1.3;if(d<reach+.3&&dodge<=0)hp-=(e.big?28:12)*(block_?.2:1)}}
+  else if(d>reach-.3){const v=(e.big?1.8:3.2)*dt,x=q.x+dx/d*v,z=q.z+dz/d*v,ok=(x,z)=>!solids.some(s=>s.h>.3&&hits(s,x,z));if(ok(x,q.z))q.x=x;if(ok(q.x,z))q.z=z}
+  else if(e.cd<=0)e.wind=e.big?.9:.55}
+ if(hp<=0){hp=100;p.set(0,0,18);vy=0;for(const e of foes)if(e.hp>0){e.g.position.set(e.x,0,e.z);e.hp=e.max;e.wind=0}say(t.dead)}
+ $("#hp").style.width=Math.max(0,hp)+"%";
+ let near=null;for(const q of relics){q.o.rotation.y+=dt;if(!q.got&&q.o.position.distanceTo(p)<2.6)near=q}
+ if(near&&press.KeyE){near.got=true;near.o.visible=false;near.l.intensity=0;found++;say(t.l[near.i]+(found==3?" "+t.open:""),8);text();near=null}
+ if(found==3&&gate.h>0){gate.o.position.y-=2*dt;if(gate.o.position.y<-3.6){gate.h=0;gate.o.visible=false}}
+ heart.rotation.y+=dt;
+ if(!done&&Math.hypot(p.x,p.z+48)<3){done=true;say(t.end,1e9)}
+ noteT-=dt;$("#msg").textContent=noteT>0?(done?t.end:note):near?t.near:"";$("#sta").style.width=stam+"%";
+}
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing&&!paused){update(dt,now);extra(dt)}for(const k in press)delete press[k];
+ const p=P.position,cx=Math.cos(yaw)*.7,cz=-Math.sin(yaw)*.7,h=Math.cos(pitch)*dist;
+ C.position.set(p.x+cx+Math.sin(yaw)*h,Math.max(.4,p.y+1.7+Math.sin(pitch)*dist),p.z+cz+Math.cos(yaw)*h);
+ C.lookAt(p.x+cx,p.y+1.6,p.z+cz);
+ gfx(now);draw(now);requestAnimationFrame(loop);
+}
+const X={ar:{b:["سهم","قفل"],bag:"الحقيبة",map:"الخريطة",cont:"أكمل المحفوظ",close:"إغلاق",pot:"دواء",arr:"سهام",lamp:"الفانوس",mask:"قناع أوراثيا",seal:"ختم دانيال",clue:"نقش: تشرق الشمس، فتستيقظ المياه، ثم يظهر الجبل. (تفاعل لتدوير الحجر)",chest:"فُتح الصندوق: قناع أوراثيا وفانوس وسهام ودواء. أشعل الفانوس من الحقيبة وابحث غرب الغابة.",got:"وجدت ختم دانيال المخفي."},en:{b:["Arrow","Lock"],bag:"Bag",map:"Map",cont:"Continue saved game",close:"Close",pot:"Potion",arr:"Arrows",lamp:"Lantern",mask:"Mask of Orathia",seal:"Daniel’s seal",clue:"Inscription: the sun rises, the waters wake, then the mountain appears. (Interact to turn a stone)",chest:"Chest opened: the mask, a lantern, arrows and potions. Light the lantern from your bag and search the western jungle.",got:"You found Daniel’s hidden seal."}};
+for(const k in T)T[k].b.push(...X[k].b);
+const inv={arr:10,pot:1,lamp:false,mask:false,seal:false},seen=new Set();let paused=false,lock=null,lit=false,lastHp=100,saveT=3,dials=[3,3,3],solved=false;
+let ac;function sfx(f,d=.12,type="square",v=.05){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const signs=["☀","≈","▲","☾"].map(s=>{const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");g.fillStyle="#f0a93b";g.font="52px serif";g.textAlign="center";g.textBaseline="middle";g.fillText(s,32,34);return new THREE.CanvasTexture(c)});
+const stones=[10,13.5,17].map((x,i)=>{block(x,-24,1.4,1.6,1.4,0x77735f);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:signs[3]}));sp.position.set(x,2.4,-24);S.add(sp);return{x,sp,i}});
+const chest=block(13.5,-28,2,1,1.2,0x6b4220);
+const seal=mesh(new THREE.TorusGeometry(.5,.18,8,14),mat(0x6fe0c0,.8),-25,1,-20);seal.visible=false;
+const lamp=new THREE.PointLight(0xffd080,0,16);lamp.position.y=2.2;P.add(lamp);
+const ring=mesh(new THREE.TorusGeometry(.5,.07,6,16),mat(0xff5030,1),0,0,0);ring.visible=false;
+const shots=[];
+const close=()=>{paused=false;$("#panel").style.display="none"};
+function panel(kind){const t=X[L],el=$("#panel");paused=true;for(const k in keys)keys[k]=false;el.style.display="flex";el.innerHTML="";
+ const add=(tag,txt,fn)=>{const e=document.createElement(tag);e.textContent=txt;if(fn)e.onclick=fn;el.append(e);return e};
+ if(kind=="bag"){add("h2",t.bag);add("div",t.arr+": "+inv.arr);add("button",t.pot+": "+inv.pot,()=>{if(inv.pot&&hp<100){inv.pot--;hp=Math.min(100,hp+50);$("#hp").style.width=hp+"%";sfx(520,.3,"sine")}panel("bag")});
+  if(inv.lamp)add("button",t.lamp+(lit?" ✓":""),()=>{lit=!lit;lamp.intensity=lit?1.6:0;panel("bag")});if(inv.mask)add("div",t.mask);if(inv.seal)add("div",t.seal)}
+ else{add("h2",t.map);const c=add("canvas","");c.width=208;c.height=248;c.style.cssText="position:static;border:1px solid #f0a93b";const g=c.getContext("2d"),dot=(x,z,col)=>{if(!seen.has(Math.floor(x/8)+","+Math.floor(z/8)))return;g.fillStyle=col;g.fillRect((x+40)*2.6-3,(z+53)*2.6-3,7,7)};
+  for(const k of seen){const[a,b]=k.split(",").map(Number);g.fillStyle="#2f5233";g.fillRect((a*8+40)*2.6,(b*8+53)*2.6,21,21)}
+  for(const q of relics)if(!q.got)dot(q.o.position.x,q.o.position.z,"#f0a93b");dot(13.5,-24,"#e6dcc3");dot(0,-30,"#a97");dot(0,-48,"#8b4dff");dot(P.position.x,P.position.z,"#ff5030")}
+ add("button",t.close,close)}
+$("#bag").onclick=()=>panel("bag");$("#mapb").onclick=()=>panel("map");
+const KEY="kos-save";
+function save(){try{localStorage.setItem(KEY,JSON.stringify({p:P.position.toArray(),hp,inv,dials,solved,done,seen:[...seen],got:relics.map(q=>q.got),foes:foes.map(e=>e.hp)}))}catch(e){}}
+function load(d){P.position.fromArray(d.p);hp=lastHp=d.hp;Object.assign(inv,d.inv);dials=d.dials;solved=d.solved;done=d.done;d.seen.forEach(k=>seen.add(k));
+ d.got.forEach((g,i)=>{if(g){const q=relics[i];q.got=true;q.o.visible=false;q.l.intensity=0}});found=d.got.filter(Boolean).length;
+ d.foes.forEach((h,i)=>{foes[i].hp=h;foes[i].g.visible=h>0});stones.forEach(s=>s.sp.material.map=signs[dials[s.i]]);if(solved)chest.o.scale.y=.4;text()}
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+$("#cont").style.display=saved?"":"none";
+$("#cont").onclick=()=>{load(saved);$("#go").onclick()};
+function labels(){const t=X[L];$("#bag").textContent=t.bag;$("#mapb").textContent=t.map;$("#cont").textContent=t.cont}
+$("#lang").addEventListener("click",labels);labels();text();
+function extra(dt){const p=P.position,t=X[L];
+ if(press.KeyI)panel("bag");if(press.KeyM)panel("map");
+ for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)seen.add(Math.floor(p.x/8+a)+","+Math.floor(p.z/8+b));
+ if(press.KeyT){lock=lock?null:foes.filter(e=>e.hp>0&&e.g.position.distanceTo(p)<18).sort((a,b)=>a.g.position.distanceTo(p)-b.g.position.distanceTo(p))[0]||null}
+ if(lock&&(lock.hp<=0||lock.g.position.distanceTo(p)>22))lock=null;ring.visible=!!lock;
+ if(lock){const q=lock.g.position;yaw=Math.atan2(p.x-q.x,p.z-q.z);ring.position.set(q.x,lock.big?3.8:2.5,q.z);ring.rotation.y+=dt*3}
+ if(press.KeyG&&inv.arr>0){inv.arr--;const q=lock&&lock.g.position,a=q?Math.atan2(q.x-p.x,q.z-p.z):face;face=P.rotation.y=a;const m=mesh(new THREE.BoxGeometry(.07,.07,.9),mat(0xf0e0b0,.5),p.x,p.y+1.3,p.z);m.rotation.y=a;shots.push({m,a,life:1.2});sfx(700,.1,"triangle")}
+ for(let i=shots.length-1;i>=0;i--){const s=shots[i],o=s.m.position;o.x+=Math.sin(s.a)*24*dt;o.z+=Math.cos(s.a)*24*dt;s.life-=dt;
+  const e=foes.find(e=>e.hp>0&&Math.hypot(e.g.position.x-o.x,e.g.position.z-o.z)<(e.big?1.2:.8));if(e){e.hp-=e.big?12:25;sfx(160,.15);if(e.hp<=0)e.g.visible=false}
+  if(e||s.life<0||solids.some(b=>o.y<b.h&&Math.abs(o.x-b.x)<b.w/2&&Math.abs(o.z-b.z)<b.d/2)){S.remove(s.m);shots.splice(i,1)}}
+ if(press.KeyF||press.KeyR)sfx(240,.09,"sawtooth");if(press.Space)sfx(330,.08,"sine");if(hp<lastHp)sfx(90,.25);lastHp=hp;
+ const st_=stones.find(s=>Math.hypot(p.x-s.x,p.z+24)<2.2);
+ if(st_&&!solved){if(noteT<=0)$("#msg").textContent=t.clue;if(press.KeyE){dials[st_.i]=(dials[st_.i]+1)%4;st_.sp.material.map=signs[dials[st_.i]];sfx(200,.2,"triangle");
+   if(dials.join()=="0,1,2"){solved=true;inv.lamp=inv.mask=true;inv.arr+=10;inv.pot+=2;chest.o.scale.y=.4;say(t.chest,9);sfx(880,.6,"sine");save()}}}
+ seal.visible=lit&&!inv.seal;seal.rotation.y+=dt;
+ if(seal.visible&&press.KeyE&&Math.hypot(p.x+25,p.z+20)<2.5){inv.seal=true;say(t.got);sfx(990,.5,"sine");save()}
+ saveT-=dt;if(saveT<0){saveT=3;save()}}
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.shadowMap.type=THREE.PCFSoftShadowMap;
+function tex(base,rx,ry,brick){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.fillStyle=base;g.fillRect(0,0,128,128);
+ for(let i=0;i<2200;i++){const v=110+Math.random()*145|0;g.fillStyle=`rgba(${v},${v},${v},.28)`;const s=1+Math.random()*4;g.fillRect(Math.random()*128,Math.random()*128,s,s)}
+ if(brick){g.fillStyle="rgba(20,30,20,.6)";for(let y=0;y<128;y+=32){g.fillRect(0,y,128,3);for(let x=(y/32%2)*32;x<128;x+=64)g.fillRect(x,y,3,32)}g.fillStyle="rgba(60,110,40,.35)";for(let i=0;i<40;i++){g.beginPath();g.arc(Math.random()*128,Math.random()*128,2+Math.random()*7,0,7);g.fill()}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+const done_=new Set();S.traverse(o=>{const m=o.material;if(m&&m.isMeshStandardMaterial&&!done_.has(m)){done_.add(m);m.color.convertSRGBToLinear();m.emissive.convertSRGBToLinear()}});
+signs.forEach(t=>t.encoding=THREE.sRGBEncoding);
+for(const s of solids)if(s.o){const m=s.o.material;m.map=tex("#e8e8e0",Math.max(1,Math.max(s.w,s.d)/3),Math.max(1,s.h/2.5),true);m.needsUpdate=true}
+S.children.forEach(o=>{const q=o.geometry&&o.geometry.parameters;if(q&&q.width==84){o.material.map=tex("#d8dcc8",22,28);o.castShadow=false}else if(q&&q.width==3.6)o.material.map=tex("#e0ddd0",1,1,true)});
+for(const g of[P,...foes.map(e=>e.g)])g.traverse(o=>{const q=o.geometry&&o.geometry.parameters;if(!q)return;o.material.flatShading=false;o.material.needsUpdate=true;if(o.geometry.type=="BoxGeometry"&&q.height>.4){o.geometry=new THREE.CylinderGeometry(q.width*.55,q.width*.44,q.height,12);o.geometry.scale(1,1,q.depth/q.width)}});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(150,24,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+ vertexShader:"varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+ fragmentShader:"varying vec3 d;void main(){vec3 c=mix(vec3(.14,.28,.23),vec3(.07,.13,.25),smoothstep(0.,.55,d.y));float s=max(dot(d,normalize(vec3(-.3,.3,-1.))),0.);c+=vec3(1.,.7,.35)*(pow(s,350.)+pow(s,8.)*.35);gl_FragColor=vec4(c,1.);}"}));S.add(sky);
+function scatter(geo,color,n,f){const m=mat(color);m.color.convertSRGBToLinear();const im=new THREE.InstancedMesh(geo,m,n),o=new THREE.Object3D();for(let i=0;i<n;i++){f(o,i);o.updateMatrix();im.setMatrixAt(i,o.matrix)}im.receiveShadow=true;S.add(im);return im}
+const spot=o=>{let x,z;do{x=(Math.random()-.5)*80;z=Math.random()*92-52}while(Math.abs(x)<2.6||z<-30&&Math.abs(x)<7);o.position.set(x,0,z);o.rotation.set(0,Math.random()*6,0)};
+const blade=new THREE.ConeGeometry(.07,.6,3);blade.translate(0,.3,0);
+[0x3f7a35,0x5c9440].forEach(c=>scatter(blade,c,2200,o=>{spot(o);o.rotation.z=Math.random()*.5-.25;o.scale.setScalar(.5+Math.random())}));
+scatter(new THREE.DodecahedronGeometry(.3,0),0x6e7266,180,o=>{spot(o);o.scale.set(.4+Math.random()*1.4,.3+Math.random()*.7,.4+Math.random())});
+const crowns=S.children.filter(o=>o.geometry===leaf);
+scatter(new THREE.IcosahedronGeometry(1.5,1),0x2c6b3f,crowns.length*3,(o,i)=>{const c=crowns[i/3|0].position,a=i*2.1;o.position.set(c.x+Math.cos(a)*1.6,c.y+(i%3-1)*.8,c.z+Math.sin(a)*1.6);o.scale.setScalar(.7+Math.random()*.5)});
+const flames=[-4,4].map(x=>{block(x,-28.6,.4,2,.4,0x4a3524);const f=mesh(new THREE.ConeGeometry(.28,.8,7),mat(0xff8a20,1),x,2.4,-28.6);f.castShadow=false;const l=new THREE.PointLight(0xff8a30,1.6,12);l.position.set(x,2.8,-28);S.add(l);return{f,l}});
+const fly=new Float32Array(600);for(let i=0;i<600;i+=3){fly[i]=(Math.random()-.5)*60;fly[i+1]=.4+Math.random()*4;fly[i+2]=Math.random()*75-45}
+const fg=new THREE.BufferGeometry();fg.setAttribute("position",new THREE.BufferAttribute(fly,3));
+const flies=new THREE.Points(fg,new THREE.PointsMaterial({color:0xffe58a,size:.12,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));S.add(flies);
+S.fog.near=22;S.fog.far=85;S.children.find(o=>o.isHemisphereLight).intensity=.7;sun.intensity=2.2;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24});sun.shadow.camera.updateProjectionMatrix();S.add(sun.target);
+function gfx(now){const p=P.position,t=now*.001;sun.position.set(p.x-12,28,p.z-16);sun.target.position.copy(p);sky.position.copy(C.position);
+ flies.position.set(Math.sin(t*.4),Math.sin(t*.9)*.3,Math.cos(t*.3));
+ flames.forEach((q,i)=>{const k=1+Math.sin(t*13+i*2)*.12+Math.sin(t*23)*.08;q.f.scale.set(1,k,1);q.l.intensity=1.6*k})}
+function nmap(t){const s=t.image,n=s.width,d=s.getContext("2d").getImageData(0,0,n,n).data,c=document.createElement("canvas");c.width=c.height=n;const g=c.getContext("2d"),o=g.createImageData(n,n),h=(x,y)=>d[(((y+n)%n)*n+(x+n)%n)*4]/255;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=(h(x-1,y)-h(x+1,y))*2,b=(h(x,y+1)-h(x,y-1))*2,l=Math.hypot(a,b,1),i=(y*n+x)*4;o.data[i]=128+127*a/l;o.data[i+1]=128+127*b/l;o.data[i+2]=128+127/l;o.data[i+3]=255}
+ g.putImageData(o,0,0);const r=new THREE.CanvasTexture(c);r.wrapS=r.wrapT=THREE.RepeatWrapping;r.repeat.copy(t.repeat);return r}
+S.traverse(o=>{const m=o.material;if(o.isMesh&&m&&m.map&&m.isMeshStandardMaterial){m.normalMap=nmap(m.map);m.needsUpdate=true}});
+const pm=new THREE.PMREMGenerator(R),es=new THREE.Scene();es.add(sky.clone());S.environment=pm.fromScene(es,0,.1,200).texture;
+S.traverse(o=>{const m=o.material;if(m&&m.isMeshStandardMaterial)m.envMapIntensity=.6});
+// water and waterfall
+const rip=tex("#808080",5,5),wm=new THREE.MeshStandardMaterial({color:0x0b4a55,roughness:.08,metalness:.6,transparent:true,opacity:.85,normalMap:nmap(rip)});
+const pond=new THREE.Mesh(new THREE.CircleGeometry(8,40),wm);pond.rotation.x=-Math.PI/2;pond.position.set(-30,.04,24);pond.receiveShadow=true;S.add(pond);
+block(-38,24,3,8,9,0x55584a).o.material.map=tex("#d0d4c4",3,3,true);
+const ft=tex("#9fd8e0",2,2);const fall=new THREE.Mesh(new THREE.PlaneGeometry(4,8),new THREE.MeshBasicMaterial({map:ft,transparent:true,opacity:.7}));fall.position.set(-36.4,4,24);fall.rotation.y=Math.PI/2;S.add(fall);
+// particles
+function cloud(n,color,size,h){const a=new Float32Array(n*3);for(let i=0;i<n*3;i+=3){a[i]=Math.random()*40-20;a[i+1]=Math.random()*h;a[i+2]=Math.random()*40-20}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(a,3));const q=new THREE.Points(g,new THREE.PointsMaterial({color,size,transparent:true,opacity:.8,depthWrite:false}));q.frustumCulled=false;S.add(q);return q}
+const rain=cloud(1800,0xaacbe0,.07,14),leaves=cloud(120,0xc9a03a,.18,9),mist=cloud(80,0xdfffff,.35,2);rain.visible=false;mist.position.set(-35,0,24);mist.scale.set(.1,1,.2);
+function drop(q,v,sway,t){const a=q.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-v;if(y<0)y+=q===rain?14:9;a.setY(i,y);if(sway)a.setX(i,a.getX(i)+Math.sin(t+i)*sway)}a.needsUpdate=true}
+// post: bloom, grade, vignette, sharpen
+const gl2=R.capabilities.isWebGL2,RT=gl2?THREE.WebGLMultisampleRenderTarget:THREE.WebGLRenderTarget;
+const rt=new RT(4,4),a_=new THREE.WebGLRenderTarget(4,4),b_=new THREE.WebGLRenderTarget(4,4);rt.texture.encoding=THREE.sRGBEncoding;
+const U={t:{value:null},u:{value:null},px:{value:new THREE.Vector2()},m:{value:0}};
+const pmat=new THREE.ShaderMaterial({uniforms:U,depthTest:false,depthWrite:false,vertexShader:"varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
+fragmentShader:`uniform sampler2D t,u;uniform vec2 px;uniform int m;varying vec2 v;
+void main(){vec3 c=texture2D(t,v).rgb;
+if(m==0)c=max(c-.72,0.)*2.;
+else if(m==1){c*=.227;for(int i=1;i<5;i++){float w=i==1?.19:i==2?.12:i==3?.054:.016;c+=(texture2D(t,v+px*float(i)).rgb+texture2D(t,v-px*float(i)).rgb)*w;}}
+else{vec3 n=(texture2D(t,v+vec2(px.x,0.)).rgb+texture2D(t,v-vec2(px.x,0.)).rgb+texture2D(t,v+vec2(0.,px.y)).rgb+texture2D(t,v-vec2(0.,px.y)).rgb)*.25;
+c+=(c-n)*.35;c+=texture2D(u,v).rgb*.8;c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.12);c*=mix(vec3(.94,1.,1.05),vec3(1.06,1.,.92),dot(c,vec3(.333)));c*=1.-.5*pow(length(v-.5),2.2);}
+gl_FragColor=vec4(c,1.);}`});
+const qs=new THREE.Scene(),qc=new THREE.Camera();qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),pmat));
+function pass(mode,src,dst,x,y){U.m.value=mode;U.t.value=src.texture;U.px.value.set(x,y);R.setRenderTarget(dst);R.render(qs,qc)}
+let Q=1,rw=0,rh=0;try{const v=localStorage.getItem("kos-q");Q=v===null?(matchMedia("(pointer:coarse)").matches?1:2):+v}catch(e){}
+const grass=S.children.filter(o=>o.isInstancedMesh).map(o=>({o,n:o.count}));
+function quality(){R.setPixelRatio(Math.min(devicePixelRatio,[1,1.25,1.75][Q]));R.setSize(innerWidth,innerHeight);rw=0;sun.castShadow=Q>0;const s=Q==2?2048:1024;if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}sun.shadow.mapSize.set(s,s);grass.forEach(g=>g.o.count=Math.floor(g.n*[.35,.7,1][Q]))}
+let wet=false;const qb=document.createElement("button"),wb=document.createElement("button");
+for(const b of[qb,wb])$("#mapb").parentNode.prepend(b);
+function names(){const ar=L=="ar";qb.textContent=(ar?["منخفض","متوسط","عالي"]:["Low","Medium","High"])[Q];wb.textContent=ar?(wet?"مطر":"صحو"):(wet?"Rain":"Clear")}
+qb.onclick=()=>{Q=(Q+1)%3;try{localStorage.setItem("kos-q",Q)}catch(e){}quality();names()};
+wb.onclick=()=>{wet=!wet;rain.visible=wet;sun.intensity=wet?1:2.2;S.fog.far=wet?55:85;names()};
+$("#lang").addEventListener("click",names);quality();names();
+function draw(now){const t=now*.001,p=P.position;
+ rip.offset.set(t*.02,t*.03);wm.normalMap.offset.set(t*.03,t*.02);ft.offset.y=t*.9;
+ rain.position.set(p.x,0,p.z);leaves.position.set(p.x,0,p.z);if(wet)drop(rain,.35,0,t);drop(leaves,.012,.008,t);
+ if(Q==0){R.setRenderTarget(null);R.render(S,C);return}
+ const w=R.domElement.width,h=R.domElement.height;if(w!=rw||h!=rh){rw=w;rh=h;rt.setSize(w,h);a_.setSize(w>>2,h>>2);b_.setSize(w>>2,h>>2)}
+ R.setRenderTarget(rt);R.render(S,C);pass(0,rt,a_,0,0);pass(1,a_,b_,4/w,0);pass(1,b_,a_,0,4/h);U.u.value=a_.texture;pass(2,rt,null,1/w,1/h);U.u.value=null}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
