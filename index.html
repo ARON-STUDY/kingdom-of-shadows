@@ -727,7 +727,7 @@ requestAnimationFrame(loop);
 es.add(new THREE.Mesh(new THREE.SphereGeometry(10,32,16),sky.material));
 let rt=null,last="";
 const refresh=()=>{try{
- if(typeof Q!="undefined"&&Q<=1){S.environment=null;last="";return}
+ if(typeof Q!="undefined"&&Q<=2){S.environment=null;last="";return}
  const u=sky.material.uniforms,key=[u.h,u.z,u.sc].map(x=>[x.value.r,x.value.g,x.value.b].map(n=>Math.round(n*12))).join();
  if(key!==last){last=key;const old=rt;rt=pm.fromScene(es,.04);S.environment=rt.texture;if(old)old.dispose()}
  S.traverse(o=>{for(const m of[].concat(o.material||[]))if(m.isMeshStandardMaterial)m.envMapIntensity=m.metalness>.3?1.1:.4});
@@ -742,7 +742,7 @@ const list=[];
 const make=(owner,tint,foe)=>{
  const root=THREE.SkeletonUtils.clone(src.scene),mix=new THREE.AnimationMixer(root),act={},mats=[];
  src.animations.forEach((c,i)=>{const a=mix.clipAction(c);a.play();a.setEffectiveWeight(i?0:1);act[i?c.name:"idle"]=a});mix.update(0);
- root.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
+ root.traverse(o=>{if(!o.isMesh)return;o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;
   const c=[].concat(o.material).map(m=>{const n=m.clone();n.skinning=true;n.alphaTest=.01;n.color.lerp(new THREE.Color(tint),.55);mats.push(n);return n});o.material=c.length>1?c:c[0]});
  const B=n=>root.getObjectByName("mixamorig"+n),y=o=>o.getWorldPosition(new THREE.Vector3()).y;root.updateMatrixWorld(true);
  const top=B("HeadTop_End")||B("Head"),foot=B("LeftToe_End")||B("LeftFoot");root.scale.multiplyScalar(1.95/(y(top)-y(foot)));root.updateMatrixWorld(true);root.position.y-=y(foot)-.03;
@@ -752,7 +752,7 @@ const make=(owner,tint,foe)=>{
 cast_.forEach(q=>make(q,q.c.shirt,false));
 foes.forEach(e=>{if(!e.big)make(e,0x8c3b2e,true)});
 let prev=0;const next=draw;draw=now=>{const t=now*.001,dt=Math.min(.1,Math.max(.001,t-prev));prev=t;
- for(const k of list){const p=k.g.position;k.root.visible=p.distanceTo(P.position)<45;
+ for(const k of list){const p=k.g.position;k.root.visible=p.distanceTo(P.position)<22;
   const step=Math.hypot(p.x-k.last.x,p.z-k.last.z);k.last.copy(p);k.v+=((step<3&&!paused?step/dt:0)-k.v)*Math.min(1,dt*10);
   if(!k.root.visible)continue;const m=Math.max(0,Math.min(1,(k.v-.2)/1.2));
   k.act.idle.setEffectiveWeight(1-m);if(k.act.w)k.act.w.setEffectiveWeight(m);if(k.act.r)k.act.r.setEffectiveWeight(0);
@@ -778,7 +778,7 @@ const rocks=async()=>{const sc=await load(pick(["boulder_01","rock_07","rock_09"
   if(sm||o.material===rock){o.geometry=sm?small:base;o.material=best.material}})};
 const box=async()=>{const m=await load(pick(["treasure_chest"],/chest/)),b=new THREE.Box3().setFromObject(m),v=b.getSize(new THREE.Vector3()),k=2/Math.max(v.x,v.z),hold=new THREE.Group();
  m.scale.setScalar(k);m.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);hold.add(m);hold.position.set(13.5,0,-28);S.add(hold);chest.o.material.visible=false};
-let ok=false;for(const job of[rocks,box])try{await job();ok=true}catch(e){console.error("polyhaven",e)}
+let ok=false;for(const job of[box])try{await job();ok=true}catch(e){console.error("polyhaven",e)}
 if(ok){const c=document.createElement("div");c.textContent="Powered by Poly Haven";c.style.cssText="position:fixed;bottom:4px;left:6px;font:10px sans-serif;color:#fff8;pointer-events:none;z-index:5";document.body.append(c)}
 })().catch(e=>console.error("polyhaven",e));
 </script>
